@@ -1,0 +1,9 @@
+# Netlify: serves the frontend folder (phone app + display)
+[build]
+  base = "frontend"
+  publish = "."
+
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "no-cache"

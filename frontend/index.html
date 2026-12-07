@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#b8642e">
+<title>Autobrazing Leakage</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f5f3f0;--card:#fff;--ink:#1c1a18;--mut:#6b645c;--line:#e3ded7;--cu:#b8642e;--cu2:#8f4718;--pr:#d64545;--soft:#f8ece3}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--cu);color:#fff;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.danger{background:var(--pr)}.btn:disabled{opacity:.5}
+.btn.x{min-height:36px;padding:0 10px;font-size:14px}
+input,select{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+:focus-visible{outline:3px solid var(--cu2);outline-offset:2px}
+.mut{color:var(--mut);font-size:14px}
+.kb{width:44px;height:46px;flex:none;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:22px;cursor:pointer}
+/* auth */
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(160deg,#2a211b,#15110e 60%)}
+.ac{width:min(420px,100%);background:#fff;border-radius:18px;padding:24px;display:grid;gap:14px}
+.ac h1{font-size:34px}.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:none;font-weight:600;cursor:pointer}.seg button.on{background:var(--cu);color:#fff}
+.link{background:none;border:0;color:var(--cu2);text-decoration:underline;cursor:pointer;padding:0;justify-self:start;min-height:32px}
+.msg{font-size:14px;color:var(--cu2);margin:0;min-height:1em}
+/* app shell */
+.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px max(4vw,14px);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.top h1{font-size:24px;flex:1 1 200px}
+.chip{background:#f3e4d9;color:var(--cu2);font-weight:700;border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.shopRow{display:flex;gap:6px;flex:1 1 220px;max-width:320px}
+.tabs{display:flex;gap:4px;padding:10px max(4vw,14px) 0;max-width:900px;margin:auto;overflow-x:auto}
+.tabs button{min-height:44px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mut);font-weight:700;cursor:pointer;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-color:var(--cu)}
+main{max-width:900px;margin:auto;padding:14px max(4vw,14px) 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}.card h2{font-size:26px}
+.menu{position:absolute;z-index:60;width:150px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0003;overflow:hidden}
+.menu button{display:block;width:100%;min-height:44px;text-align:left;padding:0 14px;border:0;background:none;cursor:pointer}.menu [data-k=del]{color:var(--pr)}
+/* wizard */
+.steps{display:flex;gap:6px}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--cu)}
+.stp{margin:0;color:var(--mut);font-size:14px;font-weight:600}
+.sum{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:12px 16px;font-weight:600}
+.sum b{font-family:"Barlow Condensed";font-size:40px;line-height:1;color:var(--cu2)}.sum.bad b{color:var(--pr)}
+.seg2{display:flex;gap:8px}.seg2 button{flex:1;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}.seg2 button.on{background:var(--cu);border-color:var(--cu);color:#fff}
+.tr{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px}
+.tr span{flex:1;font-weight:600}.tr input{width:72px;text-align:center;font-size:20px;font-weight:700}
+.st{width:46px;height:46px;flex:none;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:22px;cursor:pointer}
+.it{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}
+.ih{display:flex;gap:6px;align-items:center}.ih b{margin-right:auto;font-size:17px}
+.tag{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;background:#f3e4d9;color:var(--cu2);white-space:nowrap}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.ph2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.up{border:1.5px dashed var(--line);border-radius:12px;padding:8px;display:grid;gap:6px;font-size:14px;cursor:pointer;text-align:center;position:relative}
+.up img,.up .noph{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.up input{position:absolute;width:1px;height:1px;opacity:0}.up:focus-within{outline:3px solid var(--cu2)}
+.noph{display:grid;place-items:center;border:2px dashed #d5cfc7;color:var(--mut);border-radius:8px;font-size:13px;text-align:center;padding:4px;background:#faf8f6}
+.nav{display:flex;gap:10px}.nav .btn{flex:1}
+.note{margin:0;padding:10px 12px;border-radius:10px;background:#fff6d6;font-size:14px}
+.ok{background:#e3f5ea}
+.rv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.rv div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.rv small{display:block;color:var(--mut)}.rv b{font-size:22px}
+.ri{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}.ri img,.ri .noph{width:48px;height:48px;object-fit:cover;border-radius:6px;font-size:10px}.ri span{flex:1}
+/* lists */
+.rec{width:100%;border-collapse:collapse;font-size:15px}.rec th,.rec td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.rec td.n{text-align:right}.rec img{width:40px;height:40px;object-fit:cover;border-radius:6px}.rec .noph{display:none}
+.scroll{overflow-x:auto}
+.row{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 10px}
+.row span{flex:1}.row img,.row .noph{width:44px;height:44px;border-radius:50%;object-fit:cover;font-size:10px;flex:none}
+.lst{display:grid;gap:8px}
+.drop{border:2px dashed var(--cu);border-radius:12px;padding:16px;text-align:center;background:var(--soft);cursor:pointer;display:grid;gap:4px}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.log{font-size:14px;max-height:220px;overflow:auto;margin:0;padding-left:18px}
+/* dialog + toast */
+.dlg{position:fixed;inset:0;z-index:80;background:#0009;display:grid;place-items:center;padding:16px}
+.dc{width:min(420px,100%);background:#fff;border-radius:14px;padding:20px;display:grid;gap:14px}.dc h3{font-size:24px}.dc p{margin:0}
+.dc .bt{display:flex;gap:10px;justify-content:flex-end}
+.dc label:has(input[type=checkbox]){display:flex;gap:10px;align-items:center;font-weight:500}.dc input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c1a18;color:#fff;padding:12px 18px;border-radius:10px;z-index:90;font-weight:600;max-width:90vw}
+.busy{position:fixed;inset:0;z-index:85;background:#fff8;display:grid;place-items:center;font-weight:700}
+</style>
+</head>
+<body>
+<section id="login" class="auth" hidden>
+  <form class="ac" id="authForm">
+    <div><h1>Autobrazing Leakage</h1><p class="mut" style="margin:6px 0 0">Plant: <span class="plant"></span></p></div>
+    <div class="seg"><button type="button" class="on" data-mode="in">Sign in</button><button type="button" data-mode="up">Sign up</button></div>
+    <label id="nameRow" hidden>Full name<input id="aName" autocomplete="name"></label>
+    <label>Email<input id="aEmail" type="email" required autocomplete="email"></label>
+    <label id="passRow">Password<input id="aPass" type="password" minlength="6" autocomplete="current-password"></label>
+    <button class="btn" id="aGo">Sign in</button>
+    <button type="button" class="link" id="forgot">Forgot password?</button>
+    <p class="msg" id="aMsg"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="top">
+    <h1>Autobrazing Leakage</h1>
+    <span class="chip">Plant: <span class="plant"></span></span>
+    <div class="shopRow"><select id="shop" aria-label="Shop"></select><button class="kb" data-kebab="shop" aria-label="Shop options">⋮</button></div>
+    <span class="mut" id="who"></span><button class="btn ghost" id="logout">Sign out</button>
+  </header>
+  <nav class="tabs"><button class="on" data-tab="log">Daily entry</button><button data-tab="rec">Saved days</button><button data-tab="brz">Brazers</button><button data-tab="set">Settings</button></nav>
+  <main>
+    <section class="card" id="tab-log"></section>
+    <section class="card" id="tab-rec" hidden></section>
+    <section class="card" id="tab-brz" hidden></section>
+    <section class="card" id="tab-set" hidden></section>
+  </main>
+</div>
+<div id="menu" class="menu" hidden><button data-k="add">+ Add</button><button data-k="edit">Edit</button><button data-k="del">Delete</button></div>
+<div id="dlg" class="dlg" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<div id="busy" class="busy" hidden>Working…</div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+</body>
+</html>
