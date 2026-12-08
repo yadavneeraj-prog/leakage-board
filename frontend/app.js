@@ -7,6 +7,11 @@ const types = () => B.types, SW = () => B.types.filter(t => t.shiftwise);
 const tName = id => B.types.find(t => String(t.id) === String(id))?.name || '—';
 const brz = id => B.brazers.find(b => String(b.id) === String(id));
 const shopBrazers = () => B.brazers.filter(b => b.shop === shop);
+const yday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); };
+const sunOff = () => B?.set?.sunday_off !== false;
+const sunYday = () => new Date(Date.now() - 864e5).getDay() === 0;                 // yesterday was Sunday
+const sat = () => { const d = new Date(); d.setDate(d.getDate() - 2); return ymd(d); };
+const lastWork = () => sunYday() && sunOff() ? sat() : yday();                     // default date for the entry
 const fail = e => { console.error(e); toast(e?.message || 'Something went wrong'); busy(false); };
 
 /* ---------- photos: shrink on the phone, then upload to Supabase Storage ---------- */
@@ -113,7 +118,7 @@ const pTot = () => SW().reduce((a, t) => a + (+W.types[t.id] || 0), 0);
 const pName = () => SW().map(t => t.name).join(' + ') || 'Process leakage';
 const splitTxt = (s, t) => s === t ? 'All split' : `${s} of ${t} split — ${s < t ? t - s + ' left' : s - t + ' too many'}`;
 const newRow = () => ({ brazer_id: '', count: 1, shift: 'Day', remark: '', photo_url: null, bphoto_url: null, type_id: SW()[0]?.id ?? null });
-function resetW(date) { W = { step: 1, date: date || ymd(new Date()), total: 0, types: {}, p_day: 0, p_night: 0, night_on: true, items: [], existing: false }; }
+function resetW(date) { W = { step: 1, date: date || lastWork(), total: 0, types: {}, p_day: 0, p_night: 0, night_on: true, items: [], existing: false }; }
 async function loadDay(date) {
   resetW(date); busy(true);
   try { const ex = await api(`/api/day?shop=${encodeURIComponent(shop)}&day=${date}`);
@@ -132,9 +137,10 @@ function drawW() {
     <div class="nav"><button type="button" class="btn ghost" id="newE">New entry</button><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="${esc(displayLink(shop))}" id="play">Play slideshow</a></div>`; return;
   }
   if (W.step === 1) el.innerHTML = `${head(1, 'Total')}<h2>Daily leakage entry</h2>
-    <label>Date<input type="date" id="wDate" value="${esc(W.date)}" max="${ymd(new Date())}"></label>
+    <label>Date (last day)<input type="date" id="wDate" value="${esc(W.date)}" max="${yday()}"></label>
+    ${sunYday() && (W.date === yday() || W.date === sat()) ? `<div style="display:grid;gap:6px"><b style="font-size:15px">Yesterday was Sunday. Was it a working day?</b><div class="seg2"><button type="button" data-sun="0" class="${W.date === sat() ? 'on' : ''}">Holiday — fill Saturday</button><button type="button" data-sun="1" class="${W.date === yday() ? 'on' : ''}">Working — fill Sunday</button></div></div>` : ''}
     ${W.existing ? '<p class="note">This date is already saved. Saving again updates only this day.</p>' : ''}
-    <label>Total leakage today?<input type="number" id="wTotal" min="0" inputmode="numeric" value="${W.total}" style="font-size:28px;font-weight:700;min-height:60px"></label>
+    <label>Total leakage on this day?<input type="number" id="wTotal" min="0" inputmode="numeric" value="${W.total}" style="font-size:28px;font-weight:700;min-height:60px"></label>
     <div class="nav"><button class="btn" data-go="2">Next</button></div>`;
   if (W.step === 2) { const t = W.total, s = tSum(); el.innerHTML = `${head(2, 'Split by type')}<h2>Of ${t} leakages, how many of each?</h2>
     ${types().map(c => `<div class="tr"><span>${esc(c.name)}</span><button type="button" class="st" data-dec="${c.id}" aria-label="Less">−</button><input type="number" min="0" inputmode="numeric" data-ty="${c.id}" value="${+W.types[c.id] || 0}" aria-label="${esc(c.name)}"><button type="button" class="st" data-inc="${c.id}" aria-label="More">+</button></div>`).join('')}
@@ -166,7 +172,7 @@ function drawW() {
 function goStep(n) {
   const up = n > W.step;
   if (up && W.step === 1) { const t = +$('#wTotal').value; if (!Number.isInteger(t) || t < 0) return toast('Enter the total as a whole number'); W.total = t; if (t === 0) { W.types = {}; W.p_day = W.p_night = 0; W.items = []; W.step = 5; return drawW(); } }
-  if (up && W.step === 2) { if (tSum() !== W.total) toast(`Note: split is ${tSum()}, total is ${W.total}`); if (!pTot()) { W.p_day = W.p_night = 0; W.items = []; n = 5; } else if (!W.night_on || W.p_day + W.p_night !== pTot()) { W.p_day = W.night_on ? Math.min(W.p_day, pTot()) : pTot(); W.p_night = W.night_on ? pTot() - W.p_day : 0; } }
+  if (up && W.step === 2) { if (tSum() !== W.total) toast(`Note: split is ${tSum()}, total is ${W.total}`); if (!pTot()) { W.p_day = W.p_night = 0; W.items = []; n = 5; } else if (!W.night_on || W.p_day + W.p_night !== pTot()) { W.p_day = W.night_on && W.p_day + W.p_night > 0 ? Math.min(W.p_day, pTot()) : pTot(); W.p_night = pTot() - W.p_day; } }
   if (up && W.step === 3) { if (!W.night_on) W.p_night = 0; if (W.p_day + W.p_night !== pTot()) toast(`Note: day + night is ${W.p_day + W.p_night}, process is ${pTot()}`); if (!W.items.length) W.items = [newRow()]; }
   W.step = n; drawW(); scrollTo({ top: 0 });
 }
@@ -175,6 +181,7 @@ const L = $('#tab-log');
 L.addEventListener('click', e => {
   const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset;
   if (d.go) goStep(+d.go);
+  if (d.sun) loadDay(d.sun === '1' ? yday() : sat());
   if (d.night) { W.night_on = d.night === '1'; if (!W.night_on) { W.p_day = pTot(); W.p_night = 0; } drawW(); }
   if (d.inc || d.dec) { const id = d.inc || d.dec; W.types[id] = Math.max(0, (+W.types[id] || 0) + (d.inc ? 1 : -1)); $(`[data-ty="${id}"]`).value = W.types[id]; upSplit(); }
   if (t.id === 'addRow') { W.items.push(newRow()); drawW(); $$('.it').pop()?.scrollIntoView({ block: 'center' }); }
@@ -194,9 +201,11 @@ L.addEventListener('input', e => {
 });
 L.addEventListener('change', async e => {
   const t = e.target, d = t.dataset;
-  if (t.id === 'wDate' && t.value) loadDay(t.value);
+  if (t.id === 'wDate' && t.value) { if (t.value > yday()) { toast("Today's entry isn't allowed — pick yesterday or earlier"); t.value = yday(); } loadDay(t.value); }
   if (d.is) W.items[+d.is].shift = t.value;
-  if (d.ib) { const i = +d.ib; if (t.value === '__new') { const b = await addBrazer(); W.items[i].brazer_id = b ? b.id : ''; } else { W.items[i].brazer_id = t.value; W.items[i].bphoto_url = null; } drawW(); }
+  if (d.ib) { const i = +d.ib; if (t.value === '__new') { const b = await addBrazer(); W.items[i].brazer_id = b ? b.id : ''; } else { const it = W.items[i], b = brz(t.value); it.brazer_id = t.value;
+      if (b && it.bphoto_url && it.bphoto_url !== b.photo_url) { try { await api('/api/brazers/' + b.id, { method: 'PATCH', body: { photo_url: it.bphoto_url } }); b.photo_url = it.bphoto_url; } catch (er) { fail(er); } }
+      it.bphoto_url = null; } drawW(); }
   if ((d.ibp || d.ilp) && t.files[0]) {
     const i = +(d.ibp || d.ilp); busy(true);
     try {
@@ -208,6 +217,7 @@ L.addEventListener('change', async e => {
 });
 async function saveDay() {
   const items = W.items.filter(x => x.brazer_id || x.photo_url || x.bphoto_url || x.remark).map(x => ({ ...x, count: +x.count || 1 }));
+  for (const x of items) { const b = brz(x.brazer_id); if (b && x.bphoto_url && x.bphoto_url !== b.photo_url) { try { await api('/api/brazers/' + b.id, { method: 'PATCH', body: { photo_url: x.bphoto_url } }); b.photo_url = x.bphoto_url; } catch (er) {} } }
   const row = { shop, day: W.date, total: W.total, types: W.types, p_day: W.p_day, p_night: W.night_on ? W.p_night : 0, night_on: W.night_on, items };
   busy(true); $('#busy').textContent = 'Saving and emailing…';
   let r; try { r = await api('/api/day', { method: 'PUT', body: row }); } catch (e) { $('#busy').textContent = 'Working…'; return fail(e); }
@@ -291,12 +301,16 @@ function drawSet() {
   $('#tab-set').innerHTML = `<h2>Settings</h2>
    <label>Time per slide: <span id="dv">${secs}</span> seconds<input type="range" id="dur" min="3" max="60" value="${secs}"></label>
    <p class="mut" style="margin:-6px 0 0">Saved for every display screen. Each screen can also change it with the − / + buttons on its top bar.</p>
+   <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="sunOff" ${sunOff() ? 'checked' : ''} style="width:22px;height:22px;min-height:0">Sunday is normally a holiday</label>
+   <p class="mut" style="margin:-6px 0 0">On: on Monday the form starts on Saturday, and the slides show Saturday as the last day (unless something was saved for Sunday). You can still choose "Working — fill Sunday" on any Monday.</p>
    <div><b>Display links</b><div class="lst" style="margin-top:8px">${B.shops.map(s => `<div class="row"><span>${esc(s)}</span><button class="btn ghost x" data-copy="${esc(displayLink(s))}">Copy link</button><a class="btn ghost x" style="display:grid;place-items:center;text-decoration:none" href="${esc(displayLink(s))}">Open</a></div>`).join('')}</div></div>
    <div><b>Leakage types (boxes on slide 1)</b><div class="lst" style="margin-top:8px">${types().map(c => `<div class="row"><span>${esc(c.name)}${c.shiftwise ? ' <span class="tag">Name + photo · day/night</span>' : ''}</span><button class="btn ghost x" data-te="${c.id}">Edit</button><button class="btn ghost x" data-td="${c.id}">Delete</button></div>`).join('')}</div>
    <button class="btn ghost" id="tAdd" style="margin-top:8px">+ Add type</button></div>
    <button class="btn ghost" id="mailTest" style="justify-self:start">Send a test email</button>`;
 }
 let durT;
+$('#tab-set').addEventListener('change', e => { if (e.target.id !== 'sunOff') return; const v = e.target.checked; B.set.sunday_off = v;
+  api('/api/settings/sunday_off', { method: 'PUT', body: { value: v } }).then(() => { toast(v ? 'Sunday set as holiday' : 'Sunday set as working day'); if (W.step === 1 && !W.existing) { resetW(); drawW(); } }).catch(fail); });
 $('#tab-set').addEventListener('input', e => { if (e.target.id !== 'dur') return; const v = +e.target.value; $('#dv').textContent = v; B.set.slide_seconds = v;
   clearTimeout(durT); durT = setTimeout(() => api('/api/settings/slide_seconds', { method: 'PUT', body: { value: v } }).then(() => toast('Slide time saved')).catch(fail), 600); });
 $('#tab-set').addEventListener('click', async e => {
