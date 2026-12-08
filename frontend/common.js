@@ -15,8 +15,10 @@ const token = () => { try { return localStorage.getItem('abl-token') || ''; } ca
 async function api(path, { method = 'GET', body, form } = {}) {
   const h = {}; if (token()) h.authorization = 'Bearer ' + token();
   let b; if (form) b = form; else if (body !== undefined) { h['content-type'] = 'application/json'; b = JSON.stringify(body); }
-  let r; try { r = await fetch(API + path, { method, headers: h, body: b }); }
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 75000);   // don't hang forever while Render wakes up
+  let r; try { r = await fetch(API + path, { method, headers: h, body: b, signal: ac.signal }); }
   catch (e) { throw new Error('Server not reachable. It may be waking up — try again in 30 seconds.'); }
+  finally { clearTimeout(to); }
   if (r.status === 401 && token() && !path.startsWith('/auth')) { localStorage.removeItem('abl-token'); dispatchEvent(new Event('signedout')); }
   if (!r.ok) throw new Error((await r.text()) || 'Error ' + r.status);
   return (r.headers.get('content-type') || '').includes('json') ? r.json() : r.text();
