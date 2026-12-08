@@ -1,6 +1,6 @@
 // Phone app: sign-in, daily entry, saved days, brazers (single + bulk photos), settings
 {
-let B = null, user = null, shop = localStorage.getItem('abl-shop') || '', W = null, cdT = null;
+let started = false, B = null, user = null, shop = localStorage.getItem('abl-shop') || '', W = null, cdT = null;
 $$('.plant').forEach(e => e.textContent = CONFIG.PLANT);
 const busy = on => $('#busy').hidden = !on;
 const types = () => B.types, SW = () => B.types.filter(t => t.shiftwise);
@@ -64,15 +64,23 @@ addEventListener('signedout', () => { toast('Please sign in again'); setTimeout(
   if (token() && user) start(); else $('#login').hidden = false;
 })();
 
-let started = false;
 async function start() {
   $('#login').hidden = true; $('#app').hidden = false;
   if (started) return; started = true;
   $('#who').textContent = user.name || user.email;
+  $('#tab-log').innerHTML = '<h2>Loading…</h2><p class="mut">Connecting to the server.</p>';
   await reload(); resetW(); drawW();
 }
 async function reload() {
-  try { B = await loadBase(); } catch (e) { return fail(e); }
+  for (let n = 1; ; n++) {
+    try { B = await loadBase(); break; }
+    catch (e) {
+      if (!token()) return;   // signed out meanwhile
+      $('#tab-log').innerHTML = `<h2>Connecting to the server…</h2><p class="note">The free Render server sleeps when nobody uses it and takes up to a minute to wake up. Trying again automatically (attempt ${n}).</p><p class="mut" style="margin:0">${esc(e.message)}</p><button class="btn ghost" id="retryNow" style="justify-self:start">Try now</button>`;
+      showTab('log');
+      await new Promise(r => { const t = setTimeout(r, 6000); $('#retryNow').onclick = () => { clearTimeout(t); r(); }; });
+    }
+  }
   if (!B.shops.includes(shop)) shop = B.shops[0] || '';
   $('#shop').innerHTML = B.shops.map(s => `<option ${s === shop ? 'selected' : ''}>${esc(s)}</option>`).join('');
   drawRec(); drawBrz(); drawSet();
@@ -80,7 +88,7 @@ async function reload() {
 
 /* ---------- tabs + shop menu ---------- */
 $$('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-function showTab(t) { $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === t)); ['log', 'rec', 'brz', 'set'].forEach(k => $('#tab-' + k).hidden = k !== t); }
+function showTab(t) { if (t === 'log' && W && W.step === 'done' && $('#tab-log').hidden) { clearInterval(cdT); resetW(); drawW(); } $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === t)); ['log', 'rec', 'brz', 'set'].forEach(k => $('#tab-' + k).hidden = k !== t); }
 $('#shop').onchange = e => { shop = e.target.value; localStorage.setItem('abl-shop', shop); clearInterval(cdT); resetW(); drawW(); drawRec(); drawBrz(); drawSet(); };
 const menu = $('#menu'); let menuFor = null;
 document.addEventListener('click', e => {
@@ -212,14 +220,21 @@ function startCountdown() {
     if (n <= 0) { clearInterval(cdT); location.href = displayLink(shop); } else c.firstChild.textContent = `Slideshow opens in ${n} second${n > 1 ? 's' : ''}… `; }, 1000);
 }
 /* ---------- saved days ---------- */
+let recCache = [];
 async function drawRec() {
-  const el = $('#tab-rec'); el.innerHTML = '<h2>Saved days</h2><p class="mut">Loading…</p>';
-  let H = []; try { H = await api('/api/history?shop=' + encodeURIComponent(shop)); } catch (e) { return fail(e); }
+  if (!B) return; const el = $('#tab-rec'); el.innerHTML = '<h2>Saved days</h2><p class="mut">Loading…</p>';
+  let H = []; try { H = await api('/api/history?shop=' + encodeURIComponent(shop)); recCache = H; } catch (e) { return fail(e); }
   el.innerHTML = `<h2>Saved days — ${esc(shop)}</h2><p class="mut" style="margin:0">Every day stays saved with its names and photos. Tap Edit to correct a day.</p>
-   <div class="scroll"><table class="rec"><thead><tr><th>Date</th><th>Total</th><th>Split</th><th>Photos</th><th></th></tr></thead><tbody>${H.map(r => `<tr><td style="white-space:nowrap">${esc(nice(r.day))}</td><td class="n"><b>${r.total}</b></td><td class="mut" style="font-size:13px">${types().map(c => `${esc(c.name.replace(/ leakage$/i, ''))} ${+r.types[c.id] || 0}`).join(' · ')}<br>Process day ${r.p_day} · night ${r.night_on ? r.p_night : 'off'}</td><td>${r.items.map(i => i.photo_url || i.bphoto_url).filter(Boolean).slice(0, 3).map(p => pic(p)).join(' ')}</td><td style="white-space:nowrap"><button class="btn ghost x" data-edit="${esc(r.day)}">Edit</button> <button class="btn ghost x" data-del="${r.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="mut">No days saved yet.</td></tr>'}</tbody></table></div>`;
+   <div class="scroll"><table class="rec"><thead><tr><th>Date</th><th>Total</th><th>Split</th><th>Photos</th><th></th></tr></thead><tbody>${H.map(r => `<tr><td style="white-space:nowrap">${esc(nice(r.day))}</td><td class="n"><b>${r.total}</b></td><td class="mut" style="font-size:13px">${types().map(c => `${esc(c.name.replace(/ leakage$/i, ''))} ${+r.types[c.id] || 0}`).join(' · ')}<br>Process day ${r.p_day} · night ${r.night_on ? r.p_night : 'off'}</td><td>${r.items.map(i => i.photo_url || i.bphoto_url).filter(Boolean).slice(0, 3).map(p => pic(p)).join(' ')}</td><td style="white-space:nowrap"><button class="btn ghost x" data-view="${r.id}">View</button> <button class="btn ghost x" data-edit="${esc(r.day)}">Edit</button> <button class="btn ghost x" data-del="${r.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="mut">No days saved yet.</td></tr>'}</tbody></table></div>`;
 }
 $('#tab-rec').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.view) { const r = recCache.find(x => x.id === t.dataset.view); if (!r) return; const d = $('#dlg');
+    d.innerHTML = `<div class="dc" style="max-height:90vh;overflow:auto"><h3>${esc(nice(r.day))}</h3><p class="mut">${esc(shop)} shop · saved by ${esc(r.saved_by || '')}</p>
+      <div class="rv"><div><small>Total</small><b>${r.total}</b></div>${types().map(c => `<div><small>${esc(c.name)}</small><b>${+r.types[c.id] || 0}</b></div>`).join('')}<div><small>Process · day</small><b>${r.p_day}</b></div><div><small>Process · night</small><b>${r.night_on ? r.p_night : 'Off'}</b></div></div>
+      <div>${r.items.map(it => `<div class="ri">${pic(it.bphoto_url || brz(it.brazer_id)?.photo_url)}${pic(it.photo_url)}<span><b>${esc(brz(it.brazer_id)?.name || 'No name')}${(+it.count || 1) > 1 ? ' × ' + it.count : ''}</b><br><small class="mut">${it.shift ? it.shift + ' shift' : ''}${it.remark ? ' · ' + esc(it.remark) : ''}</small></span></div>`).join('') || '<p class="mut">No names or photos for this day.</p>'}</div>
+      <div class="bt"><button class="btn ghost" data-x>Close</button><button class="btn" data-x data-goedit="${esc(r.day)}">Edit this day</button></div></div>`;
+    d.hidden = false; d.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { d.hidden = true; if (b.dataset.goedit) { await loadDay(b.dataset.goedit); showTab('log'); scrollTo({ top: 0 }); } }); }
   if (t.dataset.edit) { await loadDay(t.dataset.edit); showTab('log'); scrollTo({ top: 0 }); }
   if (t.dataset.del) { const v = await dlg({ title: 'Delete this day?', text: 'Its counts, names and photo links are removed.', ok: 'Delete', danger: true }); if (!v) return; try { await api('/api/day/' + t.dataset.del, { method: 'DELETE' }); toast('Day deleted'); drawRec(); } catch (er) { fail(er); } }
 });
