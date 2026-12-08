@@ -28,6 +28,7 @@ await C.shops.createIndex({ name: 1 }, { unique: true });
 if (!await C.shops.countDocuments()) await C.shops.insertMany([{ name: 'Assembly', sort: 1 }, { name: 'Copper', sort: 2 }, { name: 'HEX', sort: 3 }]);
 if (!await C.types.countDocuments()) await C.types.insertMany([{ name: 'Part (Koolking) leakage', shiftwise: false, sort: 1 }, { name: 'Part HEX leakage', shiftwise: false, sort: 2 }, { name: 'Process leakage', shiftwise: true, sort: 3 }]);
 await C.settings.updateOne({ key: 'slide_seconds' }, { $setOnInsert: { value: 10 } }, { upsert: true });
+await C.settings.updateOne({ key: 'sunday_off' }, { $setOnInsert: { value: true } }, { upsert: true });
 await C.settings.updateOne({ key: 'rev' }, { $setOnInsert: { value: 1 } }, { upsert: true });
 
 const out = d => { if (!d) return null; const { _id, hash, ...r } = d; return { id: String(_id), ...r }; };
@@ -147,8 +148,9 @@ app.patch('/api/brazers/:id', auth, wrap(async (req, res) => {
 app.delete('/api/brazers/:id', auth, wrap(async (req, res) => { await C.brazers.deleteOne({ _id: oid(req.params.id) }); await bump(); res.json({ ok: true }); }));
 
 app.put('/api/settings/:key', auth, wrap(async (req, res) => {
-  if (!['slide_seconds'].includes(req.params.key)) return res.status(400).send('Unknown setting');
-  await C.settings.updateOne({ key: req.params.key }, { $set: { value: Math.max(3, Math.min(120, int(req.body.value))) } }, { upsert: true }); await bump(); res.json({ ok: true });
+  const k = req.params.key, rules = { slide_seconds: v => Math.max(3, Math.min(120, int(v))), sunday_off: v => !!v };
+  if (!rules[k]) return res.status(400).send('Unknown setting');
+  await C.settings.updateOne({ key: k }, { $set: { value: rules[k](req.body.value) } }, { upsert: true }); await bump(); res.json({ ok: true });
 }));
 app.post('/api/test-email', auth, wrap(async (req, res) => res.json({ mail: await sendLink({ shop: str(req.body.shop) || 'Assembly', day: new Date().toISOString().slice(0, 10), total: 0, p_day: 0, p_night: 0, night_on: false }, [], req.user.email, true) })));
 
